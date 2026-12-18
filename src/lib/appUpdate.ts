@@ -6,6 +6,9 @@ import { registerSW } from 'virtual:pwa-register'
  * asked for a new version regularly and whenever the app comes back to the foreground; once a
  * new version is installed it is applied at the next quiet moment (a tab change or the next
  * return to the foreground), which reloads the shell.
+ *
+ * A page nobody has touched yet is reloaded at once: the shell opened from the cache may be
+ * weeks old, and an old shell must not go on talking to a backend that has changed since.
  */
 const CHECK_INTERVAL_MS = 30 * 60 * 1000
 const MIN_HIDDEN_MS = 60 * 1000
@@ -15,6 +18,7 @@ export const updateReady = ref(false)
 let apply: ((reload?: boolean) => Promise<void>) | null = null
 let registration: ServiceWorkerRegistration | undefined
 let hiddenAt = 0
+let touched = false
 
 export function installAppUpdates({ onUpdated }: { onUpdated: () => void }) {
   if (typeof window === 'undefined') return
@@ -29,6 +33,13 @@ export function installAppUpdates({ onUpdated }: { onUpdated: () => void }) {
   }
   if (!import.meta.env.PROD) return
 
+  const markTouched = () => {
+    touched = true
+  }
+  for (const type of ['pointerdown', 'keydown'] as const) {
+    window.addEventListener(type, markTouched, { capture: true, once: true, passive: true })
+  }
+
   apply = registerSW({
     immediate: true,
     onRegisteredSW(_url, reg) {
@@ -37,6 +48,7 @@ export function installAppUpdates({ onUpdated }: { onUpdated: () => void }) {
     },
     onNeedRefresh() {
       updateReady.value = true
+      if (!touched) void applyUpdate()
     },
   })
 

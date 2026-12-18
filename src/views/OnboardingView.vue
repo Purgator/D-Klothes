@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { errorKey } from '@/lib/errors'
+import { applyUpdate, updateReady } from '@/lib/appUpdate'
 import AppIcon from '@/components/AppIcon.vue'
 
 const { t } = useI18n()
@@ -27,6 +28,16 @@ onMounted(async () => {
   if (auth.hasProfile.value) await leave()
 })
 
+// An out-of-date shell may be here only because it can no longer read the profile: switch to
+// the new version rather than ask for a name, as long as nothing has been typed.
+watch(
+  updateReady,
+  (ready) => {
+    if (ready && !name.value && !saving.value) void applyUpdate()
+  },
+  { immediate: true },
+)
+
 async function submit() {
   const value = name.value.trim()
   if (value.length < 1 || value.length > 50) {
@@ -40,6 +51,8 @@ async function submit() {
     await leave()
   } catch (err) {
     error.value = errorKey(err)
+    // The failure may come from the old shell itself; the new one will know better.
+    if (updateReady.value) void applyUpdate()
   } finally {
     saving.value = false
   }
