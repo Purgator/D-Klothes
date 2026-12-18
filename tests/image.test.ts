@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitWithin, isAcceptedInput, MAX_PHOTO_BYTES, MAX_PHOTO_EDGE, QUALITY_STEPS } from '@/lib/image'
+import { fitWithin, isAcceptedInput, isHeif, MAX_PHOTO_BYTES, MAX_PHOTO_EDGE, QUALITY_STEPS } from '@/lib/image'
 
 describe('image helpers', () => {
   it('caps the longest edge and keeps the aspect ratio', () => {
@@ -20,5 +20,14 @@ describe('image helpers', () => {
     expect(isAcceptedInput(new File([], 'a.HEIC', { type: '' }))).toBe(true)
     expect(isAcceptedInput(new File([], 'a.gif', { type: 'image/gif' }))).toBe(false)
     expect(isAcceptedInput(new File([], 'a.pdf', { type: 'application/pdf' }))).toBe(false)
+  })
+
+  it('recognises HEIC by its content, whatever the name or type says', () => {
+    const header = (brand: string) => new TextEncoder().encode(`\0\0\0\x18ftyp${brand}`)
+    expect(isHeif(header('heic'))).toBe(true)
+    expect(isHeif(header('mif1'))).toBe(true)
+    expect(isHeif(header('avif'))).toBe(false)
+    expect(isHeif(header('isom'))).toBe(false)
+    expect(isHeif(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe(false)
   })
 })

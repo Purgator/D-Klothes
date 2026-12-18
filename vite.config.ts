@@ -33,7 +33,8 @@ function cspPlugin(supabaseUrl: string, isDev: boolean): Plugin {
     `base-uri 'self'`,
     `form-action 'self'`,
     `manifest-src 'self'`,
-    `worker-src 'self'`,
+    // blob: for the HEIC decoder, which runs in a worker it builds from its own bundled code.
+    `worker-src 'self' blob:`,
   ]
   return {
     name: 'dklothes-csp',
@@ -88,7 +89,8 @@ export default defineConfig(({ mode }) => {
         workbox: {
           // App shell only: precache the build output, never cache API responses, votes or photos.
           globPatterns: ['**/*.{js,css,html,svg,webmanifest}'],
-          globIgnores: ['share-target-sw.js'],
+          // The HEIC decoder (3 MB) is fetched the first time a browser needs it, not precached.
+          globIgnores: ['share-target-sw.js', '**/heic-to-*.js'],
           importScripts: ['share-target-sw.js'],
           runtimeCaching: [],
           navigateFallback: `${base}index.html`,

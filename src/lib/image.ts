@@ -30,8 +30,7 @@ export async function preparePhoto(
   onPhase: (phase: PreparePhase) => void = () => {},
 ): Promise<PreparedPhoto> {
   onPhase('decoding')
-  // `from-image` applies the EXIF orientation before the metadata is discarded.
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const bitmap = await decodePhoto(file)
   try {
     onPhase('compressing')
     let edge = MAX_PHOTO_EDGE
@@ -54,6 +53,33 @@ export async function preparePhoto(
     throw new Error('photo_too_large')
   } finally {
     bitmap.close()
+  }
+}
+
+const HEIF_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'msf1']
+
+/** HEIC/HEIF by content: an ISO media file whose `ftyp` box names an HEIF brand. */
+export function isHeif(header: Uint8Array): boolean {
+  if (header.length < 12) return false
+  const text = (from: number) => String.fromCharCode(...header.subarray(from, from + 4))
+  return text(4) === 'ftyp' && HEIF_BRANDS.includes(text(8))
+}
+
+async function decodePhoto(file: File): Promise<ImageBitmap> {
+  try {
+    // `from-image` applies the EXIF orientation before the metadata is discarded.
+    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch {
+    // Only Safari decodes HEIC itself. Elsewhere a decoder shipped with the app does it, in the
+    // browser like everything else here; it is large, so it is fetched when first needed.
+    if (!isHeif(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) throw new Error('decode_failed')
+    const { heicTo } = await import('heic-to/csp')
+    try {
+      // The decoder applies the rotation stored in the file.
+      return await heicTo({ blob: file, type: 'bitmap' })
+    } catch {
+      throw new Error('decode_failed')
+    }
   }
 }
 
