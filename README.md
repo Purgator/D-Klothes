@@ -4,14 +4,14 @@
 
 D-Klothes is a private, invite-only web app for a small group of friends (5 to 20 people)
 sorting out their wardrobes. You photograph a piece of clothing, your friends tell you
-*Keep*, *Let go* or *I want this*, and you decide. Nothing happens automatically: a vote is
+*Keep it* or *Give it away*, and whether they would like it, and you decide. Nothing happens automatically: a vote is
 advice, the app never disposes of or transfers anything, and you arrange any hand-over
 yourself.
 
 <p align="center">
-  <img src="docs/review.png" width="250" alt="Review screen: a photo of a polka dot dress dragged to the right, stamped Keep, above the Let go, I want this and Keep buttons">
-  <img src="docs/collection.png" width="250" alt="Collection of the Flatmates group: twelve clothing photos in a grid, each with its Keep, Let go and I want this counts">
-  <img src="docs/item.png" width="250" alt="A member's own denim jacket: 3 Keep, 0 Let go, 3 I want this, and the names of the three friends who want it">
+  <img src="docs/review.png" width="250" alt="Review screen: a photo of a polka dot dress dragged to the right, stamped Keep it, above the Give it away and Keep it buttons">
+  <img src="docs/collection.png" width="250" alt="Collection of the Flatmates group: twelve clothing photos in a grid, each with its Keep it, Give it away and I want it counts">
+  <img src="docs/item.png" width="250" alt="A member's own denim jacket: 3 Keep it, 0 Give it away, 3 I want it, and the names of the three friends who want it">
 </p>
 
 <p align="center">
@@ -60,14 +60,16 @@ address; you receive a link to click, there is no password.
 - **Photos, not metadata.** Each photo is downscaled and recompressed in your browser (2 MiB
   max) and its EXIF data (location, device, date) is removed before upload. The server checks
   again and refuses anything that still carries metadata.
-- **One vote per person per item, changeable.** Keep, Let go or I want this. Everyone sees the
-  counts; nobody sees who voted Keep or Let go. Only the uploader sees who is interested.
+- **One vote per person per item, changeable.** Keep it or Give it away; giving away comes with
+  a second question, I want it or No thanks. Everyone sees the counts; nobody sees who voted
+  Keep it or Give it away. Only the uploader sees who is interested.
 - **Live feed.** Votes and new photos show up in open sessions without reloading.
 - **Two-year retention.** Every photo shows the date it will be deleted. Uploaders get an
   in-app notice 30 days before. Delete sooner whenever you like.
 - **Review first.** A group opens on the photos you have not given your advice on yet, one
-  card at a time: drag right to Keep, left to Let go, up for I want this (buttons and arrow
-  keys work too), with undo. The full collection, with counts and everyone's photos, is one
+  card at a time: drag right for Keep it, left for Give it away, then answer I want it or No
+  thanks (buttons and arrow keys work too), with undo. An optional fast mode, on the account
+  page, settles it in one gesture: left gives away with No thanks, up gives away with I want it. The full collection, with counts and everyone's photos, is one
   tap away.
 - **Notifications.** A bell with an unread badge, updated live, and a page with history: someone
   asks to join your group, your request is answered, a friend joins or adds a photo, someone wants
@@ -76,7 +78,7 @@ address; you receive a link to click, there is no password.
   group page, and the group settings keep a history of approved and declined requests.
 - **Quiet when you want.** Choose on the account page which kinds of notification you receive,
   mute a single group from its settings, and turn the haptic feedback off per device. Withdrawing
-  an "I want this" settles the uploader's notification by itself.
+  an "I want it" settles the uploader's notification by itself.
 - **Your data stays yours.** Export everything (profile, memberships, votes, photos) as a ZIP,
   or delete your account entirely.
 

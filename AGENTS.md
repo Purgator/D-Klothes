@@ -27,7 +27,7 @@ The first release supports:
 3. Single-use invitation links that expire after 24 hours.
 4. Membership requests with a short message; the group owner approves or rejects them.
 5. Photo upload, compression to at most 2 MiB, and EXIF removal.
-6. A group feed and one changeable vote per member per item: Keep, Let go, or I want this.
+6. A group feed and one changeable vote per member per item: Keep, Let go, or I want this. In the interface, Let go and I want this are the two answers ("No thanks", "I want it") to the question asked after "Give it away"; an optional per-device fast mode gives each its own swipe.
 7. Aggregate vote counts. Only the photo uploader can see the names of people who chose I want this; individual Keep and Let go choices are private.
 8. French and English UI, with French as the default and a visible language switcher.
 9. Feed updates for open sessions through Supabase Realtime; fetch authorized data as the source of truth.
