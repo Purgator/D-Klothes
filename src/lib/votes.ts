@@ -4,6 +4,25 @@ export const VOTE_TYPES: readonly VoteType[] = ['keep', 'let_go', 'want'] as con
 
 export const VOTE_EMOJI: Record<VoteType, string> = { keep: '👍', let_go: '👋', want: '😍' }
 
+/** "Give it away" covers both stored votes: with "I want it" (`want`) or "No thanks" (`let_go`). */
+export function isGive(vote: VoteType | null): boolean {
+  return vote === 'let_go' || vote === 'want'
+}
+
+/** Distance, in pixels, a card must travel before its direction shows. */
+export const SWIPE_DEAD_ZONE = 40
+
+/**
+ * The advice a drag of (dx, dy) points at, or null while it is still too short.
+ * Right keeps, left gives away. Swiping up ("give it away, I want it") exists in fast mode only.
+ */
+export function swipeDirection(dx: number, dy: number, fastMode: boolean): VoteType | null {
+  const up = fastMode ? -dy : 0
+  if (Math.abs(dx) < SWIPE_DEAD_ZONE && up < SWIPE_DEAD_ZONE) return null
+  if (up > Math.abs(dx)) return 'want'
+  return dx > 0 ? 'keep' : 'let_go'
+}
+
 /** How long a member waits before changing an advice they just gave (frontend only). */
 export const VOTE_COOLDOWN_MS = 5000
 

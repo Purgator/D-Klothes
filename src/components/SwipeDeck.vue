@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
+import { useFastMode } from '@/composables/useFastMode'
 import { useReviewQueue } from '@/composables/useReviewQueue'
 import { haptic, useToast } from '@/composables/useToast'
 import { errorKey } from '@/lib/errors'
-import { VOTE_EMOJI } from '@/lib/votes'
+import { VOTE_EMOJI, swipeDirection } from '@/lib/votes'
 import AppIcon from '@/components/AppIcon.vue'
 import Illustration from '@/components/Illustration.vue'
 import PhotoImage from '@/components/PhotoImage.vue'
@@ -18,6 +19,7 @@ const emit = defineEmits<{ reviewed: [groupId: string, delta: number] }>()
 const { t, d } = useI18n()
 const auth = useAuth()
 const toast = useToast()
+const fastMode = useFastMode().enabled
 
 const userId = computed(() => auth.user.value?.id ?? null)
 const feed = useReviewQueue(toRef(props, 'groupId'), userId)
@@ -29,6 +31,7 @@ const decided = ref<Set<string>>(new Set())
 watch(() => props.groupId, () => {
   decided.value = new Set()
   lastVoted.value = null
+  asking.value = false
 })
 const queue = computed<ClothingItem[]>(() =>
   [...feed.items.value]
@@ -51,13 +54,13 @@ const flyOut = ref<VoteType | null>(null)
 let startX = 0
 let startY = 0
 
-const direction = computed<VoteType | null>(() => {
-  if (flyOut.value) return flyOut.value
-  if (Math.abs(dx.value) < 40 && -dy.value < 40) return null
-  if (-dy.value > Math.abs(dx.value)) return 'want'
-  return dx.value > 0 ? 'keep' : 'let_go'
-})
-const intensity = computed(() => Math.min(1, Math.max(Math.abs(dx.value), -dy.value) / THRESHOLD))
+// "Give it away" asks a second question, on the card: "I want it" or "No thanks". The advice
+// is saved once it is answered. Fast mode skips the question: left is "no thanks", up "I want it".
+const asking = ref(false)
+const askPanel = ref<HTMLElement | null>(null)
+
+const direction = computed<VoteType | null>(() => flyOut.value ?? swipeDirection(dx.value, dy.value, fastMode.value))
+const intensity = computed(() => Math.min(1, Math.max(Math.abs(dx.value), fastMode.value ? -dy.value : 0) / THRESHOLD))
 
 const cardStyle = computed(() => {
   if (flyOut.value) {
@@ -72,7 +75,7 @@ const cardStyle = computed(() => {
 })
 
 function onPointerDown(e: PointerEvent) {
-  if (!current.value || flyOut.value) return
+  if (!current.value || flyOut.value || asking.value) return
   dragging.value = true
   startX = e.clientX
   startY = e.clientY
@@ -87,17 +90,32 @@ function onPointerUp() {
   if (!dragging.value) return
   dragging.value = false
   const dir = direction.value
-  if (dir && intensity.value >= 1) void decide(dir)
+  if (dir && intensity.value >= 1) choose(dir)
   else {
     dx.value = 0
     dy.value = 0
   }
 }
 
+/** A swipe, a button or a key: settles the advice, or opens the second question first. */
+function choose(vote: VoteType) {
+  if (!current.value || flyOut.value) return
+  if (vote !== 'let_go' || fastMode.value || asking.value) return void decide(vote)
+  dx.value = 0
+  dy.value = 0
+  asking.value = true
+  haptic()
+  void nextTick(() => askPanel.value?.focus())
+}
+function cancelAsk() {
+  asking.value = false
+}
+
 async function decide(vote: VoteType) {
   const item = current.value
   if (!item || flyOut.value) return
   error.value = null
+  asking.value = false
   flyOut.value = vote
   haptic(vote === 'want' ? [10, 40, 20] : 12)
   await new Promise((r) => setTimeout(r, 300))
@@ -135,9 +153,15 @@ async function undo() {
 
 function onKey(e: KeyboardEvent) {
   if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return
-  if (e.key === 'ArrowRight') void decide('keep')
-  else if (e.key === 'ArrowLeft') void decide('let_go')
-  else if (e.key === 'ArrowUp') void decide('want')
+  if (asking.value) {
+    // The question is open: up takes the item, left again declines it, Escape goes back.
+    if (e.key === 'ArrowUp') choose('want')
+    else if (e.key === 'ArrowLeft') choose('let_go')
+    else if (e.key === 'Escape' || e.key === 'Backspace') cancelAsk()
+    else return
+  } else if (e.key === 'ArrowRight') choose('keep')
+  else if (e.key === 'ArrowLeft') choose('let_go')
+  else if (e.key === 'ArrowUp' && fastMode.value) choose('want')
   else if (e.key === 'Backspace' && lastVoted.value) void undo()
   else return
   e.preventDefault()
@@ -250,24 +274,54 @@ const tintStyles: Record<VoteType, string> = {
               {{ VOTE_EMOJI[direction] }} {{ t(`vote.${direction}`) }}
             </span>
           </div>
+          <!-- "Give it away" was chosen: does the member want the item? -->
+          <div
+            v-if="asking"
+            ref="askPanel"
+            tabindex="-1"
+            role="group"
+            :aria-label="t('vote.wantPrompt')"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-4xl bg-black/55 p-6 text-center text-white outline-none backdrop-blur-sm"
+          >
+            <button type="button" class="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white transition hover:bg-white/30 active:scale-95" :aria-label="t('app.back')" :title="t('app.back')" @click="cancelAsk">
+              <AppIcon name="x" />
+            </button>
+            <span class="rotate-[-4deg] rounded-xl border-4 border-letgo-500 bg-white/90 px-3 py-1 text-2xl font-black uppercase tracking-wide text-letgo-600" aria-hidden="true">
+              {{ VOTE_EMOJI.let_go }} {{ t('vote.let_go') }}
+            </span>
+            <p class="text-xl font-bold drop-shadow" aria-hidden="true">{{ t('vote.wantPrompt') }}</p>
+            <div class="flex w-full max-w-xs flex-col gap-2">
+              <button type="button" class="btn bg-want-500 text-white shadow-float" @click="choose('want')">
+                <span aria-hidden="true">{{ VOTE_EMOJI.want }}</span> {{ t('vote.want') }}
+              </button>
+              <button type="button" class="btn bg-white text-stone-800 shadow-float" @click="choose('let_go')">{{ t('vote.noThanks') }}</button>
+            </div>
+          </div>
         </div>
 
         <div class="flex items-center justify-center gap-4 py-1" role="group" :aria-label="t('vote.prompt')">
           <button type="button" class="vote-btn h-11 w-11 text-stone-500 ring-stone-200" :class="lastVoted ? '' : 'invisible'" :aria-label="t('swipe.undo')" :title="t('swipe.undo')" @click="undo">
             <AppIcon name="undo" size="20" />
           </button>
-          <button type="button" class="vote-btn h-[68px] w-[68px] text-3xl ring-letgo-500/50" :aria-label="t('vote.let_go')" :title="t('vote.let_go')" @click="decide('let_go')">
+          <button
+            type="button"
+            class="vote-btn h-[68px] w-[68px] text-3xl ring-letgo-500/50"
+            :aria-label="fastMode ? t('vote.giveNoThanks') : t('vote.let_go')"
+            :title="fastMode ? t('vote.giveNoThanks') : t('vote.let_go')"
+            :aria-expanded="fastMode ? undefined : asking"
+            @click="choose('let_go')"
+          >
             <span aria-hidden="true">{{ VOTE_EMOJI.let_go }}</span>
           </button>
-          <button type="button" class="vote-btn h-14 w-14 text-2xl ring-want-500/50" :aria-label="t('vote.want')" :title="t('vote.want')" @click="decide('want')">
+          <button v-if="fastMode" type="button" class="vote-btn h-14 w-14 text-2xl ring-want-500/50" :aria-label="t('vote.giveAndWant')" :title="t('vote.giveAndWant')" @click="choose('want')">
             <span aria-hidden="true">{{ VOTE_EMOJI.want }}</span>
           </button>
-          <button type="button" class="vote-btn h-[68px] w-[68px] text-3xl ring-keep-500/50" :aria-label="t('vote.keep')" :title="t('vote.keep')" @click="decide('keep')">
+          <button type="button" class="vote-btn h-[68px] w-[68px] text-3xl ring-keep-500/50" :aria-label="t('vote.keep')" :title="t('vote.keep')" @click="choose('keep')">
             <span aria-hidden="true">{{ VOTE_EMOJI.keep }}</span>
           </button>
           <span class="h-11 w-11" aria-hidden="true"></span>
         </div>
-        <p class="pb-1 text-center text-[11px] leading-snug text-stone-500">{{ t('swipe.hint') }}</p>
+        <p class="pb-1 text-center text-[11px] leading-snug text-stone-500">{{ fastMode ? t('swipe.hintFast') : t('swipe.hint') }}</p>
       </div>
     </template>
   </div>

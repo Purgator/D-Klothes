@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyVoteChange, emptyCounts, indexCounts } from '@/lib/votes'
+import { applyVoteChange, emptyCounts, indexCounts, isGive, swipeDirection } from '@/lib/votes'
 
 describe('vote helpers', () => {
   it('indexes counts by item id', () => {
@@ -24,6 +24,33 @@ describe('vote helpers', () => {
 
   it('adds a first vote', () => {
     expect(applyVoteChange(emptyCounts('x'), null, 'let_go').let_go_count).toBe(1)
+  })
+})
+
+describe('swipe direction', () => {
+  it('keeps on the right and gives away on the left', () => {
+    expect(swipeDirection(120, 0, false)).toBe('keep')
+    expect(swipeDirection(-120, 10, false)).toBe('let_go')
+    expect(swipeDirection(20, -20, false)).toBeNull()
+  })
+
+  it('has no upward swipe outside fast mode', () => {
+    expect(swipeDirection(0, -200, false)).toBeNull()
+    expect(swipeDirection(60, -200, false)).toBe('keep')
+  })
+
+  it('gives away and wants the item on an upward swipe in fast mode', () => {
+    expect(swipeDirection(0, -200, true)).toBe('want')
+    expect(swipeDirection(30, -120, true)).toBe('want')
+    expect(swipeDirection(-150, -60, true)).toBe('let_go')
+    expect(swipeDirection(150, -60, true)).toBe('keep')
+  })
+
+  it('counts both answers to the second question as giving away', () => {
+    expect(isGive('let_go')).toBe(true)
+    expect(isGive('want')).toBe(true)
+    expect(isGive('keep')).toBe(false)
+    expect(isGive(null)).toBe(false)
   })
 })
 

@@ -7,6 +7,7 @@ import { FunctionError, invokeFunction, supabase } from '@/lib/supabase'
 import type { Entitlements, NotificationKind } from '@/types/database'
 import { errorKey } from '@/lib/errors'
 import { useAuth } from '@/composables/useAuth'
+import { useFastMode } from '@/composables/useFastMode'
 import { useHaptics, useToast } from '@/composables/useToast'
 import { SUPPORTED_LOCALES, isSupportedLocale, setLocale } from '@/i18n'
 import AppIcon from '@/components/AppIcon.vue'
@@ -51,6 +52,7 @@ async function setKind(kind: NotificationKind, enabled: boolean) {
   }
 }
 const haptics = useHaptics()
+const fastMode = useFastMode()
 
 const entitlements = ref<Entitlements | null>(null)
 // The plan line mixes the entitlements (tier, limits) and the profile (tier note): both are
@@ -149,6 +151,14 @@ async function signOut() {
             <span class="block text-xs text-stone-500">{{ haptics.supported ? t('account.hapticsHint') : t('account.hapticsUnsupported') }}</span>
           </span>
           <input type="checkbox" class="toggle" :checked="haptics.enabled.value" :disabled="!haptics.supported" @change="haptics.set(($event.target as HTMLInputElement).checked)" />
+        </label>
+        <label class="list-row cursor-pointer">
+          <AppIcon name="cards" size="20" class="text-stone-500" />
+          <span class="min-w-0 flex-1">
+            <span class="block">{{ t('account.fastMode') }}</span>
+            <span class="block text-xs text-stone-500">{{ t('account.fastModeHint') }}</span>
+          </span>
+          <input type="checkbox" class="toggle" :checked="fastMode.enabled.value" @change="fastMode.set(($event.target as HTMLInputElement).checked)" />
         </label>
       </section>
 
